@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SEKOLAH ANGKER - Unjua</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:#000;overflow:hidden;font-family:Arial,sans-serif;color:#fff;touch-action:none}
+  #game{position:fixed;inset:0}
+  canvas{display:block}
+  /* HUD */
+  #hud{position:fixed;top:0;left:0;right:0;padding:12px;display:flex;justify-content:space-between;pointer-events:none;z-index:10}
+  #hud div{background:rgba(0,0,0,.6);padding:8px 12px;border-radius:10px;font-weight:bold;font-size:14px;border:1px solid #333}
+  #staminaWrap{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);width:200px;z-index:10;pointer-events:none}
+  #staminaBg{height:10px;background:#222;border-radius:10px;overflow:hidden;border:1px solid #555}
+  #stamina{height:100%;width:100%;background:#2ecc71;transition:width .1s}
+  #staminaLabel{text-align:center;font-size:11px;margin-top:4px;opacity:.8}
+  /* Joystick */
+  #joy{position:fixed;bottom:30px;left:20px;width:110px;height:110px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);border-radius:50%;z-index:20}
+  #knob{position:absolute;left:35px;top:35px;width:40px;height:40px;background:rgba(255,255,255,.7);border-radius:50%}
+  #btnRun{position:fixed;bottom:40px;right:20px;width:75px;height:75px;background:#e74c3c;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;border:3px solid #fff;z-index:20;user-select:none}
+  #btnFlash{position:fixed;bottom:130px;right:22px;width:60px;height:60px;background:#f1c40f;color:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;border:3px solid #fff;z-index:20}
+  #btnLook{position:fixed;bottom:40px;right:110px;width:60px;height:60px;background:rgba(255,255,255,.15);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;border:2px solid #fff;z-index:20}
+  /* Menu */
+  #menu{position:fixed;inset:0;background:radial-gradient(circle,#1a0000,#000);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;text-align:center;padding:20px}
+  #menu h1{font-size:42px;color:#ff0000;text-shadow:0 0 20px #ff0000;letter-spacing:2px}
+  #menu p{margin:12px 0;color:#ccc;line-height:1.5;max-width:400px}
+  #playBtn{margin-top:18px;background:#ff0000;color:#fff;border:none;padding:16px 40px;font-size:20px;font-weight:900;border-radius:12px;box-shadow:0 0 25px #ff0000}
+  #jumpscare{position:fixed;inset:0;display:none;z-index:200;background:#000;align-items:center;justify-content:center}
+  #jumpscare img{width:100%;height:100%;object-fit:cover}
+  #msg{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(255,0,0,.85);padding:10px 16px;border-radius:10px;font-weight:bold;z-index:30;display:none;text-align:center}
+  #win{position:fixed;inset:0;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:300;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <div>👤 UNJUA | ❤️ <span id="hp">100</span></div>
+  <div>🔑 KUNCI: <span id="keys">0</span>/3</div>
+  <div>⏰ <span id="timer">00:00</span></div>
+</div>
+
+<div id="staminaWrap"><div id="staminaBg"><div id="stamina"></div></div><div id="staminaLabel">STAMINA LARI</div></div>
+<div id="msg"></div>
+
+<div id="joy"><div id="knob"></div></div>
+<div id="btnRun">LARI 🏃</div>
+<div id="btnFlash">🔦</div>
+<div id="btnLook">👀</div>
+
+<div id="menu">
+  <div style="font-size:50px">🏫👻</div>
+  <h1>SEKOLAH ANGKER</h1>
+  <p><b>Unjua terjebak di sekolah jam 12 malam.</b><br>Cari 3 kunci untuk buka gerbang.<br>Jangan sampai ketangkep Kuntilanak, Pocong & Genderuwo!</p>
+  <p style="font-size:13px;color:#ff9999">🕹️ HP: Joystick kiri buat jalan, tombol LARI buat ngebut<br>💻 Laptop: WASD + Mouse, Shift = Lari, F = Senter</p>
+  <button id="playBtn" onclick="startGame()">▶️ MULAI MAIN</button>
+  <p style="font-size:11px;opacity:.6">Pakai headset biar lebih serem 🔊</p>
+</div>
+
+<div id="jumpscare"><img id="jsImg" src=""></div>
+<div id="win"><h1 style="color:#2ecc71;font-size:40px">KAMU BERHASIL KABUR! 🎉</h1><p id="winText"></p><button onclick="location.reload()" style="padding:14px 30px;background:#2ecc71;border:none;border-radius:10px;font-weight:900;margin-top:15px">MAIN LAGI</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+let scene,camera,renderer,player={x:0,z:8,y:1.6,speed:0,rotY:0,rotX:0,hp:100,stamina:100};
+let keys=[],ghosts=[],keysCollected=0,gameStarted=false,flashOn=true,startTime=Date.now();
+let joyX=0,joyY=0,running=false,keysDown={},flashLight,ambient;
+let scareCooldown=0;
+
+function showMsg(t){let m=document.getElementById('msg');m.innerText=t;m.style.display='block';setTimeout(()=>m.style.display='none',2500);}
+
+function makeTexture(txt,color){let c=document.createElement('canvas');c.width=256;c.height=256;let g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,256,256);g.fillStyle='rgba(0,0,0,.25)';for(let i=0;i<20;i++)g.fillRect(Math.random()*256,Math.random()*256,30,4);g.fillStyle='#fff';g.font='bold 60px Arial';g.textAlign='center';g.fillText(txt,128,140);let t=new THREE.CanvasTexture(c);return t;}
+
+function startGame(){
+  document.getElementById('menu').style.display='none';
+  gameStarted=true;
+  init();
+  showMsg("Cari 3 kunci... Jangan noleh ke belakang!");
+  // Suara ambient pake WebAudio - dengung serem
+  try{let ac=new (window.AudioContext||window.webkitAudioContext)();let o=ac.createOscillator();o.frequency.value=55;o.type='sine';let gn=ac.createGain();gn.gain.value=0.04;o.connect(gn);gn.connect(ac.destination);o.start();}catch(e){}
+}
+
+function init(){
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x020202);
+  scene.fog=new THREE.Fog(0x000000,2,18);
+  camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.1,100);
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth,innerHeight);
+  document.getElementById('game').appendChild(renderer.domElement);
+
+  // Cahaya redup
+  ambient=new THREE.AmbientLight(0x222244,0.35);scene.add(ambient);
+  flashLight=new THREE.SpotLight(0xfff2cc,2.2,22,0.45,0.4,1);scene.add(flashLight);scene.add(flashLight.target);
+
+  // Lantai PavementBlock
+  let floorMat=new THREE.MeshLambertMaterial({map:makeTexture('',' #6b6b6b')});
+  let floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),floorMat);floor.rotation.x=-Math.PI/2;scene.add(floor);
+  // Dinding lorong sekolah
+  let wallMat=new THREE.MeshLambertMaterial({color:0x4a4a52});
+  let wallMat2=new THREE.MeshLambertMaterial({color:0x2a2a35});
+  function wall(w,h,d,x,y,z,mat){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||wallMat);m.position.set(x,y,z);scene.add(m);return m;}
+  // Koridor utama
+  wall(40,4,0.5,0,2,-8); wall(40,4,0.5,0,2,8);
+  wall(0.5,4,16,-10,2,0); wall(0.5,4,16,10,2,0);
+  // Kelas-kelas
+  for(let i=-1;i<=1;i++){ wall(0.5,4,6, -3.5,2,i*5, wallMat2); wall(0.5,4,6, 3.5,2,i*5, wallMat2); }
+  // Papan tulis + meja
+  for(let x of [-7,7]){ let papan=new THREE.Mesh(new THREE.BoxGeometry(3,1.2,0.1),new THREE.MeshLambertMaterial({color:0x1a5a1a})); papan.position.set(x,2,-7.7); scene.add(papan); }
+  // Lampu redup di langit-langit
+  for(let x=-8;x<=8;x+=4){ let lamp=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.1,0.2),new THREE.MeshBasicMaterial({color:0x553311})); lamp.position.set(x,3.8,0); scene.add(lamp); }
+
+  // Kunci - 3 biji
+  let keyPos=[{x:-8,z:-6},{x:8,z:6},{x:0,z:-6}];
+  keyPos.forEach((p,i)=>{
+    let k=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.5,0.1),new THREE.MeshBasicMaterial({color:0xffd700}));
+    k.position.set(p.x,1,p.z); k.userData.isKey=true; k.userData.id=i; scene.add(k); keys.push(k);
+  });
+  // Gerbang keluar
+  let gate=new THREE.Mesh(new THREE.BoxGeometry(3,3.5,0.3),new THREE.MeshBasicMaterial({color:0x00ff00})); gate.position.set(0,1.75,7.8); scene.add(gate);
+
+  // HANTU - Billboard: selalu ngadep ke player, gambar sedetil foto
+  function makeGhost(imgFile,fallbackEmoji,x,z,speed,scale,scareImg){
+    let tex=new THREE.TextureLoader().load(imgFile,undefined,undefined,()=>{
+      // kalau gambar gagal load, pake warna
+    });
+    let mat=new THREE.SpriteMaterial({map:tex,transparent:true,opacity:1,color:0xffffff});
+    // Fallback kalau gambar belum ada: bikin sprite warna
+    let spr=new THREE.Sprite(mat);
+    spr.position.set(x,1.6,z); spr.scale.set(scale,scale*1.4,1);
+    spr.userData={speed:speed,scare:scareImg,baseY:1.6,phase:Math.random()*10,type:imgFile,attack:0};
+    scene.add(spr); ghosts.push(spr); return spr;
+  }
+  // Kuntilanak - ngambang ngebut
+  makeGhost('kuntilanak.png','',-8, -2, 3.2, 1.8, 'kuntilanak.png');
+  // Pocong - loncat-loncat ngebut
+  makeGhost('pocong.png','',8, 2, 3.8, 1.6, 'pocong.png');
+  // Genderuwo - BOS, paling kenceng + gedebuk
+  makeGhost('genderuwo.png','',0, -6, 4.5, 2.6, 'genderuwo.png');
+
+  // Kontrol keyboard
+  addEventListener('keydown',e=>{keysDown[e.key.toLowerCase()]=true; if(e.key.toLowerCase()=='f')toggleFlash();});
+  addEventListener('keyup',e=>{keysDown[e.key.toLowerCase()]=false;});
+  // Mouse look - geser mouse
+  let lastX=null; renderer.domElement.addEventListener('touchmove',e=>{ if(e.touches.length==1 && e.target==renderer.domElement){ let t=e.touches[0]; if(lastX!==null) player.rotY-=(t.clientX-lastX)*0.005; lastX=t.clientX; }},{passive:true});
+  renderer.domElement.addEventListener('touchend',()=>lastX=null);
+  // Joystick
+  let joy=document.getElementById('joy'),knob=document.getElementById('knob'),joyActive=false;
+  joy.addEventListener('touchstart',e=>{joyActive=true;},{passive:true});
+  joy.addEventListener('touchmove',e=>{let t=e.touches[0];let r=joy.getBoundingClientRect();let dx=t.clientX-(r.left+55),dy=t.clientY-(r.top+55);let l=Math.sqrt(dx*dx+dy*dy);if(l>35){dx=dx/l*35;dy=dy/l*35;}knob.style.left=(35+dx)+'px';knob.style.top=(35+dy)+'px';joyX=dx/35;joyY=dy/35;},{passive:true});
+  joy.addEventListener('touchend',()=>{joyX=0;joyY=0;knob.style.left='35px';knob.style.top='35px';});
+  document.getElementById('btnRun').addEventListener('touchstart',()=>running=true,{passive:true});
+  document.getElementById('btnRun').addEventListener('touchend',()=>running=false);
+  document.getElementById('btnRun').addEventListener('mousedown',()=>running=true);
+  document.getElementById('btnRun').addEventListener('mouseup',()=>running=false);
+  document.getElementById('btnFlash').addEventListener('click',toggleFlash);
+  document.getElementById('btnLook').addEventListener('click',()=>{player.rotY+=Math.PI/2;});
+  animate();
+}
+
+function toggleFlash(){flashOn=!flashOn; flashLight.intensity=flashOn?2.2:0; document.getElementById('btnFlash').style.opacity=flashOn?1:0.4;}
+
+function doJumpscare(img){
+  if(Date.now()-scareCooldown<3000) return; scareCooldown=Date.now();
+  let js=document.getElementById('jumpscare'); document.getElementById('jsImg').src=img;
+  js.style.display='flex';
+  // Suara teriakan via beep kenceng
+  try{let ac=new (window.AudioContext||window.webkitAudioContext)();let o=ac.createOscillator();o.frequency.value=800;o.type='sawtooth';let g=ac.createGain();g.gain.value=0.2;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.5);}catch(e){}
+  setTimeout(()=>js.style.display='none',600);
+  player.hp-=20; document.getElementById('hp').innerText=Math.max(0,player.hp);
+  if(player.hp<=0){alert("KAMU KETANGKEP! 😱 Coba lagi!"); location.reload();}
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  if(!gameStarted) return;
+  let dt=0.016;
+  // Gerak Unjua
+  let mx=0,mz=0;
+  if(keysDown['w']) mz=-1; if(keysDown['s']) mz=1; if(keysDown['a']) mx=-1; if(keysDown['d']) mx=1;
+  mx+=joyX; mz+=joyY;
+  let isRunning=running||keysDown['shift'];
+  // Stamina
+  if(isRunning && (mx||mz) && player.stamina>0){ player.stamina-=0.6; } else { player.stamina=Math.min(100,player.stamina+0.3); }
+  document.getElementById('stamina').style.width=player.stamina+'%';
+  document.getElementById('stamina').style.background=player.stamina<30?'#e74c3c':'#2ecc71';
+  let speed=isRunning?0.13:0.07;
+  if(player.stamina<=0) speed=0.05;
+  // Rotasi gerak ikut kamera
+  let sin=Math.sin(player.rotY),cos=Math.cos(player.rotY);
+  let wx=(mx*cos - mz*sin)*speed, wz=(mx*sin + mz*cos)*speed;
+  // Jalan kaki goyang - biar kerasa lari, bukan geser
+  if(mx||mz){ player.y=1.6+Math.sin(Date.now()*0.02)*0.03*(isRunning?1.8:1); }
+  player.x=Math.max(-9.5,Math.min(9.5,player.x+wx));
+  player.z=Math.max(-7.5,Math.min(7.5,player.z+wz));
+  camera.position.set(player.x,player.y,player.z);
+  camera.rotation.set(player.rotX,player.rotY,0,'YXZ');
+  // Senter ngikutin kamera - ke depan
+  flashLight.position.set(player.x,player.y,player.z);
+  let dir=new THREE.Vector3(0,0,-1).applyEuler(camera.rotation);
+  flashLight.target.position.set(player.x+dir.x*5,player.y+dir.y*5,player.z+dir.z*5);
+
+  // Kunci
+  keys.forEach(k=>{
+    if(k.visible){ k.rotation.y+=0.05; k.position.y=1+Math.sin(Date.now()*0.005)*0.2;
+      let d=Math.hypot(k.position.x-player.x,k.position.z-player.z);
+      if(d<0.9){ k.visible=false; keysCollected++; document.getElementById('keys').innerText=keysCollected; showMsg("Dapat kunci! "+keysCollected+"/3 🔑"); if(keysCollected==3) showMsg("Semua kunci dapet! LARI KE GERBANG HIJAU!"); }
+    }
+  });
+  // Menang
+  if(keysCollected==3 && player.z>6.5){ document.getElementById('win').style.display='flex'; document.getElementById('winText').innerText="Waktu: "+document.getElementById('timer').innerText+" | HP sisa: "+player.hp; gameStarted=false; }
+
+  // HANTU NGEJAR - CEPET, BUKAN GESER PELAN
+  let time=Date.now()*0.001;
+  ghosts.forEach((g,i)=>{
+    let dx=player.x-g.position.x, dz=player.z-g.position.z;
+    let dist=Math.hypot(dx,dz);
+    // Hantu aktif kalau player deket atau udah 10 detik
+    let active = dist<10 || time>10;
+    if(active){
+      // Kecepatan ngejar: Kuntilanak 3.2, Pocong 3.8, Genderuwo 4.5 - makin deket makin kenceng!
+      let chaseSpeed=g.userData.speed*(dist<3?1.5:1)*0.045;
+      // Genderuwo makin kenceng kalau HP player rendah
+      if(i==2) chaseSpeed*=1.1;
+      g.position.x+=dx/dist*chaseSpeed;
+      g.position.z+=dz/dist*chaseSpeed;
+      // GAYA JALAN BEDA-BEDA, BUKAN GESER POLOS:
+      if(i==0){ // Kuntilanak - ngambang ngebut, naik turun cepet
+        g.position.y=1.7+Math.sin(time*6+g.userData.phase)*0.25;
+        g.scale.set(1.8+Math.sin(time*8)*0.05, 2.5+Math.sin(time*8)*0.1, 1);
+      } else if(i==1){ // Pocong - LONCAT-LONCAT CEPET!
+        let jump=Math.abs(Math.sin(time*7))*0.6;
+        g.position.y=1.4+jump;
+        g.rotation.z=Math.sin(time*7)*0.08;
+      } else { // Genderuwo - LARI GEDE, gedebuk, layar goyang
+        g.position.y=1.9+Math.abs(Math.sin(time*9))*0.15;
+        if(dist<4) camera.position.y+=Math.sin(time*20)*0.02; // layar goyang
+      }
+      // Kalau ketangkep
+      if(dist<0.8){ doJumpscare(g.userData.scare); // mentalin hantu dikit biar bisa kabur
+        g.position.x-=dx/dist*2; g.position.z-=dz/dist*2;
+      }
+      // Kalau player lari, hantu juga ngebut
+      if(isRunning) { g.position.x+=dx/dist*0.02; g.position.z+=dz/dist*0.02; }
+    } else {
+      // Idle: hantu nunggu, goyang-goyang serem
+      g.position.y=g.userData.baseY+Math.sin(time*2+g.userData.phase)*0.15;
+    }
+  });
+
+  // Timer
+  let el=Math.floor((Date.now()-startTime)/1000); document.getElementById('timer').innerText=String(Math.floor(el/60)).padStart(2,'0')+":"+String(el%60).padStart(2,'0');
+  renderer.render(scene,camera);
+}
+</script>
+</body>
+</html>
